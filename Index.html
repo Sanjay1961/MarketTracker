@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Market Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen p-4 flex flex-col items-center">
+
+    <div class="w-full max-w-4xl bg-white p-6 md:p-8 rounded-xl shadow-lg mt-8">
+        <h1 class="text-3xl md:text-4xl font-bold text-center text-gray-800 mb-6">
+            Market Watch
+        </h1>
+        <p class="text-center text-gray-500 mb-8">
+            Last day's closing and today's current values.
+        </p>
+        <div id="data-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        <div class="mt-8 text-center">
+            <button id="refresh-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded-full shadow-md transition-colors duration-200">
+                Refresh Data
+            </button>
+            <p id="last-updated" class="text-sm text-gray-500 mt-4"></p>
+        </div>
+    </div>
+
+    <script>
+        // --- REPLACE THIS WITH YOUR API KEY ---
+        const ALPHA_VANTAGE_API_KEY = "MYS9QL58EI95RIAX"; // <--- Paste your key here
+
+        // --- Function to fetch real currency data from Alpha Vantage ---
+        async function fetchMarketData() {
+            const pairs = [
+                { title: "USD to INR", from: "USD", to: "INR" },
+                { title: "GBP to INR", from: "GBP", to: "INR" },
+                { title: "Euro to INR", from: "EUR", to: "INR" }
+            ];
+
+            const data = [];
+            for (const pair of pairs) {
+                const url = `https://www.alphavantage.co/query?function=CURRENCY_EXCHANGE_RATE&from_currency=${pair.from}&to_currency=${pair.to}&apikey=${ALPHA_VANTAGE_API_KEY}`;
+                try {
+                    const res = await fetch(url);
+                    const json = await res.json();
+                    // Alpha Vantage returns data in 'Realtime Currency Exchange Rate'
+                    const info = json['Realtime Currency Exchange Rate'];
+                    data.push({
+                        title: pair.title,
+                        closing: Number(info['8. Bid Price']) || Number(info['5. Exchange Rate']), // Use bid price if available, else exchange rate
+                        current: Number(info['5. Exchange Rate']) || 0
+                    });
+                } catch (err) {
+                    data.push({
+                        title: pair.title,
+                        closing: 0,
+                        current: 0
+                    });
+                }
+            }
+
+            // Gold and Silver are not available for free from Alpha Vantage, so keep them as mock/dummy
+            data.push({
+                title: "Gold (10g)",
+                closing: 65200,
+                current: 65200 + (Math.random() - 0.5) * 200
+            });
+            data.push({
+                title: "Silver (1kg)",
+                closing: 81500,
+                current: 81500 + (Math.random() - 0.5) * 500
+            });
+
+            const now = new Date();
+            const lastUpdatedTime = now.toLocaleTimeString();
+            return { data, lastUpdatedTime };
+        }
+
+        // Function to render the data cards
+        function renderData(data) {
+            const dataContainer = document.getElementById('data-container');
+            dataContainer.innerHTML = '';
+            data.forEach(item => {
+                const change = item.current - item.closing;
+                const changePercent = (change / item.closing) * 100;
+                const changeColor = change >= 0 ? 'text-green-600' : 'text-red-600';
+                const sign = change >= 0 ? '+' : '-';
+                const cardHtml = `
+                    <div class="bg-gray-50 p-6 rounded-lg shadow-sm border border-gray-200 flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-xl font-bold text-gray-700">${item.title}</h3>
+                            <div class="mt-4 text-sm text-gray-500">
+                                <p>Last Closing: <span class="font-medium text-gray-800">${item.closing.toFixed(2)} INR</span></p>
+                                <p>Current Value: <span class="font-bold text-gray-800 text-lg">${item.current.toFixed(2)} INR</span></p>
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <span class="text-sm font-semibold ${changeColor}">
+                                ${sign}${Math.abs(change).toFixed(2)} (${sign}${Math.abs(changePercent).toFixed(2)}%)
+                            </span>
+                        </div>
+                    </div>
+                `;
+                dataContainer.innerHTML += cardHtml;
+            });
+        }
+
+        // --- Updated loader to use async/await ---
+        async function loadData() {
+            const { data, lastUpdatedTime } = await fetchMarketData();
+            renderData(data);
+            document.getElementById('last-updated').textContent = `Last updated: ${lastUpdatedTime}`;
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            document.getElementById('refresh-btn').addEventListener('click', loadData);
+        });
+    </script>
+</body>
+</html>
